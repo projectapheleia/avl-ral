@@ -1,0 +1,64 @@
+addrmap simple_block {
+    name = "Simple Map";
+    desc = "Simple Top-level register map - 2 registers modeling simple peripheral";
+
+    // Address alignment and bus properties
+    addressing = compact;
+    default regwidth = 32;
+
+    // ---------------------------------------------------------
+    // 1. Register with Volatile Fields
+    // ---------------------------------------------------------
+    reg status_reg {
+        name = "Status Register";
+        desc = "Current status";
+
+        field {
+            name = "Ready";
+            desc = "Peripheral is ready for commands";
+            hw = w; sw = r; // Hardware writes, Software reads
+        } READY[0:0] = 0x0;
+
+        field {
+            name = "Error Code";
+            desc = "Last error encountered";
+            hw = w; sw = r;
+        } ERROR_CODE[7:4] = 0x0;
+
+        field {
+            name = "Interrupt Pending";
+            hw = w; sw = r;
+        } INT_PEND[31:31] = 0x0;
+    };
+
+    // ---------------------------------------------------------
+    // 2. Register with RW Fields
+    // ---------------------------------------------------------
+    reg config_reg {
+        name = "Configuration";
+
+        field {
+            name = "Enable";
+            sw = rw; hw = r;
+        } EN[0:0] = 0x0;
+
+        field {
+            name = "Parameter 0";
+            desc = "Simple parameter";
+            sw = rw; hw = r;
+        } PARAM0[15:8]= 0x0;
+
+        field {
+            name = "Parameter 1";
+            desc = "Simple parameter";
+            sw = rw; hw = r;
+        } PARAM1[31:16]= 0x0;
+
+    };
+
+    // ---------------------------------------------------------
+    // Instantiating the components into the Address Map
+    // ---------------------------------------------------------
+    status_reg STATUS @ 0x00;   // Force to offset 0x0
+    config_reg CONFIG @ 0x04;   // Next register
+};
