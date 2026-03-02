@@ -1,4 +1,6 @@
 # Changelog
 
+## [v0.1.0] - 2026-03-02
+
 ### Added
 - First version
