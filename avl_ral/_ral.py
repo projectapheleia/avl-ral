@@ -6,6 +6,7 @@
 from fnmatch import fnmatch
 
 import avl
+from peakrdl_ipxact import IPXACTImporter
 from systemrdl import RDLCompileError, RDLCompiler
 from systemrdl.component import Addrmap
 from systemrdl.node import FieldNode, RegNode
@@ -50,6 +51,18 @@ class RAL(avl.Component):
 
         return _str_
 
+    def _assign_addrmaps_(self) -> None:
+        """
+        Assign the address maps to the component
+
+        :return: None
+        """
+
+        for name, comp in self._rdlc_.root.comp_defs.items():
+            if isinstance(comp, Addrmap):
+                root = self._rdlc_.elaborate(name)
+                self._addrmaps_[name] = root
+
     def _load_rdl_(self, path : str) -> None:
         """
         Load the RAL definition from RDL file
@@ -63,10 +76,25 @@ class RAL(avl.Component):
         except RDLCompileError as e:
             self.fatal(f"RDL Compilation failed: {e}")
 
-        for name, comp in self._rdlc_.root.comp_defs.items():
-            if isinstance(comp, Addrmap):
-                root = self._rdlc_.elaborate(name)
-                self._addrmaps_[name] = root
+
+        self._assign_addrmaps_()
+
+    def _load_ipxact_(self, path : str) -> None:
+        """
+        Load the RAL definition from IPXACT XML
+
+        :param path: The path to the XML definition file
+        :type path: str
+        :return: None
+        """
+
+        try:
+            ipxact = IPXACTImporter(self._rdlc_)
+            ipxact.import_file(path)
+        except RDLCompileError as e:
+            self.fatal(f"IPXACT Compilation failed: {e}")
+
+        self._assign_addrmaps_()
 
     def load_definition(self, path : str) -> None:
         """
@@ -79,10 +107,12 @@ class RAL(avl.Component):
 
         if path.endswith(".rdl"):
             self._load_rdl_(path)
+        elif path.endswith(".xml"):
+            self._load_ipxact_(path)
         else:
             self.fatal(f"Unsupported RDL file type: {path}")
 
-    def find_by_name(self, addrmaps : list[Addrmap] = None, name : str = None, types : tuple[type] = None) -> list[RegNode | FieldNode]:
+    def find_by_name(self, addrmaps : list[Addrmap] = None, name : str = "*", types : tuple[type] = None) -> list[RegNode | FieldNode]:
         """
         Find a node by name
 
@@ -107,8 +137,38 @@ class RAL(avl.Component):
         for addrmap in addrmaps:
             for node in addrmap.descendants():
                 if isinstance(node, types):
-                    if fnmatch(node.inst_name, name):
-                        matches.append(node)
+                    if "." in name:
+                        if fnmatch(node.get_rel_path(addrmap), name):
+                            matches.append(node)
+                    else:
+                        if fnmatch(node.inst_name, name):
+                            matches.append(node)
+
+        return matches
+
+    def find_by_address(self, addrmaps : list[Addrmap] = None, address : int = 0, types : tuple[type] = None) -> list[RegNode | FieldNode]:
+        """
+        Find a node by Address
+
+        :param addrmaps: The address maps to search
+        :type addrmaps: list[Addrmap]
+        :param address: The address to search for
+        :type address: int
+        :param types: The types to search for
+        :type types: tuple[type]
+        :return: The found node
+        :rtype: list[RegNode | FieldNode]
+        """
+
+        matches = []
+
+        for m in self.find_by_name(addrmaps=addrmaps, name = "*", types=types):
+            if isinstance(m, FieldNode):
+                if m.parent.absolute_address == address:
+                    matches.append(m)
+            else:
+                if m.absolute_address == address:
+                    matches.append(m)
 
         return matches
 

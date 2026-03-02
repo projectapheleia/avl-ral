@@ -7,6 +7,7 @@
 import avl
 import avl_ral
 import cocotb
+import glob
 from cocotb.triggers import RisingEdge, Timer
 from systemrdl.node import FieldNode, RegNode
 
@@ -28,7 +29,8 @@ class example_env(avl.Env):
         self.hdl = avl.Factory.get_variable(f"{self.get_full_name()}.hdl")
 
         self.ral = avl_ral.RAL("ral", self)
-        self.ral.load_definition("simple.rdl")
+        src_file = glob.glob("simple.*")[0]
+        self.ral.load_definition(src_file)
 
         # Assign callbacks
         self.ral.assign_callbacks(read=self.read, write=self.write)
@@ -119,6 +121,14 @@ class example_env(avl.Env):
         rdata = await r.read()
         assert rdata == 0xbabe5501
         self.info("Field write / read Test: PASS")
+
+        # Check find by name / offset
+        r0 = self.ral.find_by_name(name="CONFIG")[0]
+        r1 = self.ral.find_by_address(address=0x4)[0]
+        assert r0.inst_name == r1.inst_name, f"{r0.inst_name} != {r1.inst_name}"
+        f0 = self.ral.find_by_address(address=0x4, types=FieldNode)[0]
+        assert f0.parent.inst_name == r0.inst_name
+        print("Find by name / address test: PASS")
 
         # Run off
         print(self.ral)
