@@ -1,5 +1,5 @@
 [project]
-name = "avl-ral"
+name = "avl-register-abstraction-layer"
 version = "0.1.0"
 description = "Apheleia Verification Library - Register Abstraction Layer"
 authors = [{name = "avl", email = "avl@projectapheleia.net"}]

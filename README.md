@@ -20,13 +20,15 @@ AVL-RAL supports CocoTB2.0 https://docs.cocotb.org/en/development/upgrade-2.0.ht
 
 ## 📦 Installation
 
+Unfortunately avl-ral isn't available on PyPi. As such to pip install you need to use the longer avl-register-abstraction-layer name. Once install avl_ral is the short-cut.
+
 ### Using `pip`
 ```sh
 # Standard build
-pip install avl-ral
+pip install avl-register-abstraction-layer
 
 # Development build
-pip install avl-ral[dev]
+pip install avl-register-abstraction-layer[dev]
 ```
 
 ### Install from Source
