@@ -3,23 +3,22 @@
 # Description:
 # Apheleia Verification Library Register Abstraction Component
 
-from fnmatch import fnmatch
+from collections.abc import Awaitable, Callable, Iterable
+from fnmatch import fnmatchcase
 
 import avl
 from peakrdl_ipxact import IPXACTImporter
 from systemrdl import RDLCompileError, RDLCompiler
 from systemrdl.component import Addrmap
-from systemrdl.node import FieldNode, RegNode
-
-from ._reg import Reg
+from systemrdl.node import FieldNode, RegNode, RootNode
 
 
 class RAL(avl.Component):
     def __init__(self, name : str, parent : avl.Component | None) -> None:
         """
-        Initialize the example environment with a simple memory model and an x86 QEMU agent.
+        Initialize the register abstraction layer, with no address maps loaded.
 
-        :param name: The name of the environment.
+        :param name: The name of the component.
         :type name: str
         :param parent: The parent component in the AVL hierarchy.
         :type parent: avl.Component
@@ -30,12 +29,8 @@ class RAL(avl.Component):
         self._rdlc_ : RDLCompiler = RDLCompiler()
         """SystemRDL Compiler"""
 
-        self._addrmaps_ : dict[str, Addrmap] = {}
-        """List of address maps"""
-
-        self._class_overrides_ = {
-            RegNode : Reg,
-        }
+        self._addrmaps_ : dict[str, RootNode] = {}
+        """The elaborated address maps, by name"""
 
     def __str__(self) -> str:
         """
@@ -58,10 +53,21 @@ class RAL(avl.Component):
         :return: None
         """
 
-        for name, comp in self._rdlc_.root.comp_defs.items():
-            if isinstance(comp, Addrmap):
-                root = self._rdlc_.elaborate(name)
-                self._addrmaps_[name] = root
+        addrmaps = {name : comp for name, comp in self._rdlc_.root.comp_defs.items() if isinstance(comp, Addrmap)}
+
+        # An address map instantiated in another is part of that map, not a map of its own
+        nested = set()
+        pending = list(addrmaps.values())
+        while pending:
+            for child in pending.pop().children:
+                if isinstance(child, Addrmap):
+                    nested.add(id(child.original_def))
+                    pending.append(child)
+
+        # A map already elaborated is kept, with its callbacks
+        for name, comp in addrmaps.items():
+            if name not in self._addrmaps_ and id(comp) not in nested:
+                self._addrmaps_[name] = self._rdlc_.elaborate(name)
 
     def _load_rdl_(self, path : str) -> None:
         """
@@ -75,7 +81,6 @@ class RAL(avl.Component):
             self._rdlc_.compile_file(path)
         except RDLCompileError as e:
             self.fatal(f"RDL Compilation failed: {e}")
-
 
         self._assign_addrmaps_()
 
@@ -110,23 +115,24 @@ class RAL(avl.Component):
         elif path.endswith(".xml"):
             self._load_ipxact_(path)
         else:
-            self.fatal(f"Unsupported RDL file type: {path}")
+            self.fatal(f"Unsupported definition file type: {path}")
 
-    def find_by_name(self, addrmaps : list[Addrmap] = None, name : str = "*", types : tuple[type] = None) -> list[RegNode | FieldNode]:
+    def find_by_name(self, addrmaps : Iterable[RootNode] | None = None, name : str = "*", types : type | tuple[type, ...] | None = None) -> list[RegNode | FieldNode]:
         """
         Find a node by name
 
-        :param addrmaps: The address maps to search
-        :type addrmaps: list[Addrmap]
+        A name with a "." is matched against the path of a node, any other against its name.
+        An element of an array is named by its index, ARR[2]; without an index every element matches.
+
+        :param addrmaps: The address maps to search, all by default
+        :type addrmaps: Iterable[RootNode]
         :param name: The name to search for
         :type name: str
-        :param types: The types to search for
-        :type types: tuple[type]
-        :return: The found node
+        :param types: The types to search for, registers and fields by default
+        :type types: type | tuple[type, ...]
+        :return: The found nodes
         :rtype: list[RegNode | FieldNode]
         """
-
-        matches = []
 
         if addrmaps is None:
             addrmaps = self._addrmaps_.values()
@@ -134,29 +140,37 @@ class RAL(avl.Component):
         if types is None:
             types = (RegNode, FieldNode)
 
+        # Each node with its name, with and without array indices
+        nodes = []
         for addrmap in addrmaps:
-            for node in addrmap.descendants():
+            for node in addrmap.descendants(unroll=True):
                 if isinstance(node, types):
                     if "." in name:
-                        if fnmatch(node.get_rel_path(addrmap), name):
-                            matches.append(node)
+                        names = (node.get_rel_path(addrmap), node.get_rel_path(addrmap, array_suffix=""))
                     else:
-                        if fnmatch(node.inst_name, name):
-                            matches.append(node)
+                        names = (node.get_path_segment(), node.inst_name)
+                    nodes.append((node, names))
+
+        # A "[" is an array index where that matches, and otherwise opens a set of characters
+        matches = []
+        for pattern in (name.replace("[", "[[]"), name):
+            matches = [node for node, names in nodes if any(fnmatchcase(n, pattern) for n in names)]
+            if matches:
+                break
 
         return matches
 
-    def find_by_address(self, addrmaps : list[Addrmap] = None, address : int = 0, types : tuple[type] = None) -> list[RegNode | FieldNode]:
+    def find_by_address(self, addrmaps : Iterable[RootNode] | None = None, address : int = 0, types : type | tuple[type, ...] | None = None) -> list[RegNode | FieldNode]:
         """
         Find a node by Address
 
-        :param addrmaps: The address maps to search
-        :type addrmaps: list[Addrmap]
+        :param addrmaps: The address maps to search, all by default
+        :type addrmaps: Iterable[RootNode]
         :param address: The address to search for
         :type address: int
-        :param types: The types to search for
-        :type types: tuple[type]
-        :return: The found node
+        :param types: The types to search for, registers and fields by default
+        :type types: type | tuple[type, ...]
+        :return: The found nodes
         :rtype: list[RegNode | FieldNode]
         """
 
@@ -172,16 +186,18 @@ class RAL(avl.Component):
 
         return matches
 
-    def assign_callbacks(self, addrmaps : list[Addrmap] = None, read : callable = None, write : callable = None) -> None:
+    def assign_callbacks(self, addrmaps : Iterable[RootNode] | None = None, read : Callable[[int], Awaitable[int]] | None = None, write : Callable[[int, int], Awaitable[None]] | None = None) -> None:
         """
         Assign callbacks to the RAL
 
-        :param addrmaps: The address maps to assign callbacks to
-        :type addrmaps: list[Addrmap]
-        :param read: The read callback
-        :type read: callable
-        :param write: The write callback
-        :type write: callable
+        Only the address maps loaded at the time of the call are assigned
+
+        :param addrmaps: The address maps to assign callbacks to, all by default
+        :type addrmaps: Iterable[RootNode]
+        :param read: The read callback, given the address
+        :type read: Callable[[int], Awaitable[int]]
+        :param write: The write callback, given the address and the value
+        :type write: Callable[[int, int], Awaitable[None]]
         :return: None
         """
 

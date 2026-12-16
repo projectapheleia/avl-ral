@@ -6,19 +6,23 @@
 # Makefile
 
 # HDL source files
-VERILOG_SOURCES      += $(PWD)/rtl/example_hdl.sv
+VERILOG_SOURCES      += $(CURDIR)/rtl/example_hdl.sv
 VERILOG_INCLUDE_DIRS +=
 COMPILE_ARGS         +=
 
 # TOPLEVEL is the name of the toplevel module in your Verilog or VHDL file
 TOPLEVEL             := example_hdl
-PYTHONPATH           := $(PWD)/cocotb
+PYTHONPATH           := $(CURDIR)/cocotb$(if $(PYTHONPATH),:$(PYTHONPATH))
+export PYTHONPATH
 
 # COCOTB_TEST_MODULES is the basename of the Python test file(s)
 COCOTB_TEST_MODULES  ?= example
 
 # Questa / ModelSim workaround
 VSIM_ARGS            += -lib work
+
+# Default simulator
+SIM                  ?= verilator
 
 # Enable VCD trace from Verilator
 ifeq ($(SIM), verilator)

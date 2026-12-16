@@ -1,7 +1,7 @@
 Register / Field Access
 =======================
 
-Once the register definitions have been import :doc:`avl_ral._ral.RAL </modules/avl_ral._ral>` provides two functions to locate registers and fields.
+Once the register definitions have been imported :doc:`avl_ral._ral.RAL </modules/avl_ral._ral>` provides two functions to locate registers and fields.
 
 - :any:`RAL.find_by_name`
 
@@ -9,12 +9,16 @@ Once the register definitions have been import :doc:`avl_ral._ral.RAL </modules/
 
 These functions return a list of Register and / or field objects that match the given criteria. Full path names (including "." separators) and / or wildcards (including "*") are supported.
 
+Each element of a register array is returned as a node of its own. An element is named by its index, ``ARR[2]`` or ``block.ARR[2]``; \
+a name without an index matches every element.
+
 Front-Door Access
 -----------------
 
 Front-door accesses are supported via callbacks supplied by the user.
 
-These are assigned using the :any:`RAL.assign_callbacks` function.
+These are assigned using the :any:`RAL.assign_callbacks` function. Only the address maps loaded at the time of the call are assigned, \
+so load every definition first or assign again after a later :any:`RAL.load_definition`.
 
 .. code-block:: python
 
@@ -57,7 +61,7 @@ These are assigned using the :any:`RAL.assign_callbacks` function.
 When performed on a register these callbacks are executed exactly as implemented.
 
 When performed on a field accesses are performed on the parent register as read-modify-writes. \
-This matches how software would implement a field specific update.
+This matches how software would implement a field specific update. A register software cannot read is not read: its other fields are written as 0.
 
 Implementing front-door access via AVL-AXI or AVL-APB callbacks is trivial.
 
@@ -65,17 +69,21 @@ Back-Door Access
 ----------------
 
 Back-door access are supported by :any:`Field.peek` and :any:`Field.poke` functions. Before these are able to \
-be used the user must assign a HDL handle to the field, :any:`Field.assign_hdl` function.`
+be used the user must assign a HDL handle to the field, :any:`Field.assign_hdl` function. Each element of an array has a handle of its own.
 
-Registers also support :any:`Reg.peek` and :any:`Reg.poke` functions, calling each child fields functions for the give \
+Registers also support :any:`Reg.peek` and :any:`Reg.poke` functions, calling each child field's function for the given \
 bit positions.
 
 .. code-block:: python
 
-        # Connect all field to HDL variables (assume HDL variables name match logical name)
+        # Connect all field to HDL variables (assume HDL variables name match logical name),
+        # an element of a register array to its element of the HDL array
         fields = self.ral.find_by_name(name="*", types=FieldNode)
         for f in fields:
-            f.assign_hdl(getattr(self.hdl, f.inst_name))
+            hdl = getattr(self.hdl, f.inst_name)
+            for i in f.parent.current_idx or []:
+                hdl = hdl[i]
+            f.assign_hdl(hdl)
 
         # Field Poke / Peek Test
         for f in self.ral.find_by_name(name="*", types=FieldNode):

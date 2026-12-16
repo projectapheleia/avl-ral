@@ -11,9 +11,9 @@
       <ipxact:addressBlock>
         <ipxact:name>simple_block</ipxact:name>
         <ipxact:displayName>Simple Map</ipxact:displayName>
-        <ipxact:description>Simple Top-level register map - 2 registers modeling simple peripheral</ipxact:description>
+        <ipxact:description>Simple Top-level register map - registers, a register array and a nested map modeling simple peripheral</ipxact:description>
         <ipxact:baseAddress>'h0</ipxact:baseAddress>
-        <ipxact:range>'h8</ipxact:range>
+        <ipxact:range>'h104</ipxact:range>
         <ipxact:width>32</ipxact:width>
         <ipxact:register>
           <ipxact:name>STATUS</ipxact:name>
@@ -107,6 +107,62 @@
             <ipxact:access>read-write</ipxact:access>
           </ipxact:field>
         </ipxact:register>
+        <ipxact:register>
+          <ipxact:name>CHAN</ipxact:name>
+          <ipxact:displayName>Channel</ipxact:displayName>
+          <ipxact:dim>4</ipxact:dim>
+          <ipxact:addressOffset>'h10</ipxact:addressOffset>
+          <ipxact:size>32</ipxact:size>
+          <ipxact:field>
+            <ipxact:name>GAIN</ipxact:name>
+            <ipxact:displayName>Gain</ipxact:displayName>
+            <ipxact:bitOffset>0</ipxact:bitOffset>
+            <ipxact:resets>
+              <ipxact:reset>
+                <ipxact:value>'h0</ipxact:value>
+              </ipxact:reset>
+            </ipxact:resets>
+            <ipxact:bitWidth>8</ipxact:bitWidth>
+            <ipxact:access>read-write</ipxact:access>
+          </ipxact:field>
+          <ipxact:field>
+            <ipxact:name>OFFSET</ipxact:name>
+            <ipxact:displayName>Offset</ipxact:displayName>
+            <ipxact:bitOffset>8</ipxact:bitOffset>
+            <ipxact:resets>
+              <ipxact:reset>
+                <ipxact:value>'h0</ipxact:value>
+              </ipxact:reset>
+            </ipxact:resets>
+            <ipxact:bitWidth>8</ipxact:bitWidth>
+            <ipxact:access>read-write</ipxact:access>
+          </ipxact:field>
+        </ipxact:register>
+        <ipxact:registerFile>
+          <ipxact:name>DEBUG</ipxact:name>
+          <ipxact:displayName>Debug Map</ipxact:displayName>
+          <ipxact:description>Address map instantiated in the top-level map</ipxact:description>
+          <ipxact:addressOffset>'h100</ipxact:addressOffset>
+          <ipxact:range>'h4</ipxact:range>
+          <ipxact:register>
+            <ipxact:name>SCRATCH</ipxact:name>
+            <ipxact:displayName>Scratch</ipxact:displayName>
+            <ipxact:addressOffset>'h0</ipxact:addressOffset>
+            <ipxact:size>32</ipxact:size>
+            <ipxact:field>
+              <ipxact:name>PATTERN</ipxact:name>
+              <ipxact:displayName>Pattern</ipxact:displayName>
+              <ipxact:bitOffset>0</ipxact:bitOffset>
+              <ipxact:resets>
+                <ipxact:reset>
+                  <ipxact:value>'h0</ipxact:value>
+                </ipxact:reset>
+              </ipxact:resets>
+              <ipxact:bitWidth>32</ipxact:bitWidth>
+              <ipxact:access>read-write</ipxact:access>
+            </ipxact:field>
+          </ipxact:register>
+        </ipxact:registerFile>
       </ipxact:addressBlock>
     </ipxact:memoryMap>
   </ipxact:memoryMaps>

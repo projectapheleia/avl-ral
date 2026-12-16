@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Apheleia Verification Library - Register Abstraction Layer"
 authors = [{name = "avl", email = "avl@projectapheleia.net"}]
 maintainers = [{name = "avl", email = "avl@projectapheleia.net"}]
-keyword = ["hdl", "verification", "AVL", "UVM", "RAL", "SYSTEMRDL", "IPXACT"]
+keywords = ["hdl", "verification", "AVL", "UVM", "RAL", "SYSTEMRDL", "IPXACT"]
 license = {file = "LICENSE"}
 readme = "README.md"
 requires-python = ">=3.10"
@@ -14,8 +14,8 @@ classifiers = [
 ]
 dependencies = [
     "avl-core>=0.5.0",
+    "cocotb>=2.0",
     "systemrdl-compiler>=1.32.2",
-    "peakrdl>=1.5.0",
     "peakrdl-ipxact>=3.5.0",
 ]
 
@@ -39,9 +39,7 @@ packages = [{ include = "avl_ral" }]
 [tool.ruff]
 target-version = "py310"
 
-src = ["avl_ral", "examples"]
-
-select = ["E", "F", "B", "I", "UP", "C90"]
+src = ["."]
 
 exclude = ["doc", "build", "dist", "venv"]
 
@@ -49,5 +47,8 @@ line-length = 200
 
 fix = false
 
-[tool.ruff.mccabe]
+[tool.ruff.lint]
+select = ["E", "F", "B", "I", "UP", "C90"]
+
+[tool.ruff.lint.mccabe]
 max-complexity = 30

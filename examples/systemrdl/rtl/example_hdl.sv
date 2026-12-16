@@ -11,6 +11,11 @@ module example_hdl();
     logic [7:0]   PARAM0;
     logic [15:0]  PARAM1;
 
+    logic [7:0]   GAIN [4];
+    logic [7:0]   OFFSET [4];
+
+    logic [31:0]  PATTERN;
+
     logic        valid;
     logic [31:0] addr;
     logic        r_not_w;
@@ -28,6 +33,13 @@ module example_hdl();
             EN <= '0;
             PARAM0 <= '0;
             PARAM1 <= '0;
+
+            for (int i = 0; i < 4; i++) begin
+                GAIN[i] <= '0;
+                OFFSET[i] <= '0;
+            end
+
+            PATTERN <= '0;
         end
         else begin
 
@@ -41,7 +53,7 @@ module example_hdl();
                         end
                         else begin
                             READY <= wdata[0:0];
-                            ERROR_CODE <= wdata[4:1];
+                            ERROR_CODE <= wdata[7:4];
                             INT_PEND <= wdata[31:31];
                         end
                     end
@@ -55,6 +67,24 @@ module example_hdl();
                             EN <= wdata[0:0];
                             PARAM0 <= wdata[15:8];
                             PARAM1 <= wdata[31:16];
+                        end
+                    end
+                    32'h00000010, 32'h00000014, 32'h00000018, 32'h0000001c: begin
+                        if (r_not_w) begin
+                            rdata[7:0] <= GAIN[addr[3:2]];
+                            rdata[15:8] <= OFFSET[addr[3:2]];
+                        end
+                        else begin
+                            GAIN[addr[3:2]] <= wdata[7:0];
+                            OFFSET[addr[3:2]] <= wdata[15:8];
+                        end
+                    end
+                    32'h00000100: begin
+                        if (r_not_w) begin
+                            rdata <= PATTERN;
+                        end
+                        else begin
+                            PATTERN <= wdata;
                         end
                     end
                     default: begin

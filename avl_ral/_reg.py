@@ -7,6 +7,8 @@ from typing import Any
 
 import systemrdl.node
 
+from ._node import substitute
+
 
 class Reg(systemrdl.node.RegNode):
 
@@ -24,10 +26,10 @@ class Reg(systemrdl.node.RegNode):
 
         # Pulling bits and name
         _str_ = ""
-        _str_ += f"\tRegister: {self.inst_name:<16}\n"
-        _str_ += f"\t\t{'Address':<16}: 0xx{self.absolute_address:08x}\n"
+        _str_ += f"\tRegister: {self.get_path_segment():<16}\n"
+        _str_ += f"\t\t{'Address':<16}: 0x{self.absolute_address:08x}\n"
         _str_ += f"\t\t{'Access Width':<16}: {accesswidth}\n"
-        _str_ += f"\t\t{'Register Width':16}: {regwidth}\n"
+        _str_ += f"\t\t{'Register Width':<16}: {regwidth}\n"
         _str_ += f"\t\t{'Shared':<16}: {shared}\n"
 
         # Add in all fields
@@ -39,10 +41,10 @@ class Reg(systemrdl.node.RegNode):
 
     def get_root(self) -> systemrdl.node.Node:
         """
-        Get the root of the register
+        Get the root of the register, where the callbacks are assigned
 
         :return: The root of the register
-        :rtype: Reg
+        :rtype: systemrdl.node.Node
         """
         if not hasattr(self, "_root_"):
             curr = self
@@ -53,9 +55,11 @@ class Reg(systemrdl.node.RegNode):
 
         return self._root_
 
-    def peek(self) -> int | None:
+    def peek(self) -> int:
         """
-        Peek value of field directly from HDL handle
+        Peek value of register directly from the HDL handles of its fields
+
+        A field without a HDL handle reads as 0
 
         :return: The value of the register
         :rtype: int
@@ -71,7 +75,9 @@ class Reg(systemrdl.node.RegNode):
 
     def poke(self, value: Any) -> None:
         """
-        Peek value of field directly from HDL handle
+        Poke value of register directly to the HDL handles of its fields
+
+        A field without a HDL handle is not poked
 
         :param value: The value to poke
         :type value: Any
@@ -91,13 +97,14 @@ class Reg(systemrdl.node.RegNode):
         """
         root = self.get_root()
 
-        assert hasattr(root, "read_callback"), f"{self.inst_name} has no read callback"
+        if not hasattr(root, "read_callback"):
+            raise RuntimeError(f"{self.get_path()} has no read callback")
 
         return await root.read_callback(self.absolute_address)
 
     async def write(self, value : int) -> None:
         """
-        Read the value of the register
+        Write the value of the register
 
         :param value: The value to write
         :type value: int
@@ -106,12 +113,13 @@ class Reg(systemrdl.node.RegNode):
 
         root = self.get_root()
 
-        assert hasattr(root, "write_callback"), f"{self.inst_name} has no write callback"
+        if not hasattr(root, "write_callback"):
+            raise RuntimeError(f"{self.get_path()} has no write callback")
 
         await root.write_callback(self.absolute_address, value)
 
 
 # Monkey Patch
-systemrdl.node.RegNode = Reg
+substitute(systemrdl.node.RegNode, Reg)
 
 __all__ = ["Reg"]

@@ -20,7 +20,7 @@ It's also recommended that you have a basic understanding of the `cocotb <https:
 
 CocoTB 2.0
 ----------
-AVL-RAL supports `CocoTB2.0 <https://docs.cocotb.org/en/development/upgrade-2.0.html>`_. This was introduced in v0.2.0.
+AVL-RAL requires `CocoTB 2.0 <https://docs.cocotb.org/en/development/upgrade-2.0.html>`_ or later.
 
 Installing From pip
 ---------------------
@@ -40,7 +40,7 @@ If you want to install a specific version, you can specify the version number:
 
 .. code-block:: bash
 
-    pip install avl-ral==0.4.0
+    pip install avl-register-abstraction-layer==0.1.0
 
 Installing From Source
 ----------------------
@@ -74,7 +74,7 @@ A script is provided to setup a python virtual environment and install all depen
 
     git clone https://github.com/projectapheleia/avl-ral.git
     cd avl-ral
-    source avl.sh
+    source avl-ral.sh
 
 This assumes you have a simulator and `Graphviz <https://graphviz.gitlab.io/download/>`_ installed, to ensure all examples and documentation can be built out of the box.
 
@@ -114,7 +114,7 @@ Alternatively, you can run each example individually:
 
 .. code-block:: bash
 
-    cd examples/ral/ral-5
+    cd examples/systemrdl
     make sim
 
 If using Verilator all examples generate `vcd <https://en.wikipedia.org/wiki/Value_change_dump>`_ files.

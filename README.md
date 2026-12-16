@@ -1,20 +1,25 @@
 # AVL-RAL- Apheleia Verification Library Register Abstraction Layer
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Python](https://img.shields.io/badge/Python-3.7%2B-blue)](https://www.python.org/)
+[![Python](https://img.shields.io/badge/Python-3.10%2B-blue)](https://www.python.org/)
 
 
 AVL-RAL has been developed by experienced, industry professional verification engineers to provide a simple, \
-extensible verification component integrating a Register Abstraction Layer (RAL) based on [systemdrl](https://systemrdl-compiler.readthedocs.io/en/stable/index.html/). \
+extensible verification component integrating a Register Abstraction Layer (RAL) based on [systemrdl](https://systemrdl-compiler.readthedocs.io/en/stable/index.html), \
 developed in [Python](https://www.python.org/) and the [AVL](https://avl-core.readthedocs.io/en/latest/index.html) library.
 
 AVL is built on the [CocoTB](https://docs.cocotb.org/en/stable/) framework.
 
 ## CocoTB 2.0
 
-AVL-RAL supports CocoTB2.0 https://docs.cocotb.org/en/development/upgrade-2.0.html. This was introduced in v0.2.0.
+AVL-RAL requires [CocoTB 2.0](https://docs.cocotb.org/en/development/upgrade-2.0.html) or later.
 
 ## Component Features
+
+- Import of register definitions from SystemRDL (`.rdl`) or IP-XACT (`.xml`)
+- Search for registers and fields by name, path or address, including the elements of register arrays
+- Front-door access to registers and fields through user read / write callbacks
+- Back-door access to registers and fields through peek / poke of HDL handles
 
 ---
 
@@ -59,7 +64,7 @@ In order to build the documentation you must have installed the development buil
 
 ### Build from Source
 ```sh
-cd docs
+cd doc
 make html
 <browser> build/html/index.html
 ```

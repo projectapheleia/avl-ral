@@ -1,22 +1,24 @@
 # Copyright 2024 Apheleia
 #
 # Description:
-# Apheleia attributes example
+# Apheleia Verification Library (AVL) Register Abstraction Layer Example
 
+
+import glob
 
 import avl
-import avl_ral
 import cocotb
-import glob
 from cocotb.triggers import RisingEdge, Timer
 from systemrdl.node import FieldNode, RegNode
+
+import avl_ral
 
 
 class example_env(avl.Env):
 
     def __init__(self, name : str, parent : avl.Component | None) -> None:
         """
-        Initialize the example environment with a simple memory model and an x86 QEMU agent.
+        Initialize the example environment: load the register definition, assign the front-door callbacks and the HDL handles.
 
         :param name: The name of the environment.
         :type name: str
@@ -35,10 +37,13 @@ class example_env(avl.Env):
         # Assign callbacks
         self.ral.assign_callbacks(read=self.read, write=self.write)
 
-        # Connect all field to HDL variables
+        # Connect all field to HDL variables, an element of a register array to its element of the HDL array
         fields = self.ral.find_by_name(name="*", types=FieldNode)
         for f in fields:
-            f.assign_hdl(getattr(self.hdl, f.inst_name))
+            hdl = getattr(self.hdl, f.inst_name)
+            for i in f.parent.current_idx or []:
+                hdl = hdl[i]
+            f.assign_hdl(hdl)
 
 
     async def read(self, addr : int) -> int:
@@ -128,7 +133,47 @@ class example_env(avl.Env):
         assert r0.inst_name == r1.inst_name, f"{r0.inst_name} != {r1.inst_name}"
         f0 = self.ral.find_by_address(address=0x4, types=FieldNode)[0]
         assert f0.parent.inst_name == r0.inst_name
-        print("Find by name / address test: PASS")
+        self.info("Find by name / address test: PASS")
+
+        # Register array : each element is a register of its own
+        chans = self.ral.find_by_name(name="CHAN", types=RegNode)
+        assert len(chans) == 4, f"expected 4 elements of CHAN got {len(chans)}"
+        for i, r in enumerate(chans):
+            assert r.absolute_address == 0x10 + 4*i
+            await r.write(0x1110 + i)
+        for i, r in enumerate(chans):
+            rdata = await r.read()
+            assert rdata == 0x1110 + i, f"{r.get_path()} write and read failed got {rdata:#x}"
+            assert r.peek() == 0x1110 + i, f"{r.get_path()} peek failed got {r.peek():#x}"
+
+        # An element by name, by path and by address
+        r0 = self.ral.find_by_name(name="CHAN[2]")
+        r1 = self.ral.find_by_name(name="*.CHAN[2]")
+        r2 = self.ral.find_by_address(address=0x18, types=RegNode)
+        assert len(r0) == len(r1) == len(r2) == 1
+        assert r0[0].get_path() == r1[0].get_path() == r2[0].get_path()
+
+        # A field of one element, front-door and back-door
+        f = self.ral.find_by_name(name="*.CHAN[2].OFFSET")[0]
+        await f.write(0xa5)
+        await RisingEdge(self.hdl.clk)
+        assert f.peek() == 0xa5
+        assert [r.peek() for r in chans] == [0x1110, 0x1111, 0xa512, 0x1113]
+        f.poke(0x5a)
+        await RisingEdge(self.hdl.clk)
+        rdata = await f.read()
+        assert rdata == 0x5a
+        self.info("Register array Test: PASS")
+
+        # Nested address map
+        r = self.ral.find_by_name(name="*.DEBUG.SCRATCH")
+        assert len(r) == 1, f"expected DEBUG.SCRATCH once got {len(r)}"
+        assert r[0].absolute_address == 0x100
+        await r[0].write(0xdeadbeef)
+        rdata = await r[0].read()
+        assert rdata == 0xdeadbeef
+        assert self.ral.find_by_name(name="PATTERN")[0].peek() == 0xdeadbeef
+        self.info("Nested address map Test: PASS")
 
         # Run off
         print(self.ral)

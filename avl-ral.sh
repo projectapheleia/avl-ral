@@ -28,6 +28,5 @@ popd 1>/dev/null
 
 # Default Simulation setup
 export CXXFLAGS=${CXXFLAGS:--std=c++17}
-export PYTHONPATH=${PYTHONPATH}
 export SIM=${SIM:-verilator}
 export TOPLEVEL_LANG=${TOPLEVEL_LANG:-verilog}

@@ -5,6 +5,8 @@
 
 import systemrdl.node
 
+from ._node import substitute
+
 
 class AddrMap(systemrdl.node.AddrmapNode):
 
@@ -19,8 +21,8 @@ class AddrMap(systemrdl.node.AddrmapNode):
         _str_ = ""
         _str_ += f"AddrMap: {self.inst_name:<16}\n"
 
-        # Add in all fields
-        for f in self.children():
+        # Add in all children, each element of an array
+        for f in self.children(unroll=True):
             _str_ += str(f)
 
         return _str_
@@ -28,6 +30,6 @@ class AddrMap(systemrdl.node.AddrmapNode):
 
 
 # Monkey Patch
-systemrdl.node.AddrmapNode = AddrMap
+substitute(systemrdl.node.AddrmapNode, AddrMap)
 
 __all__ = ["AddrMap"]

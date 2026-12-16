@@ -8,15 +8,15 @@ What is AVL?
 
 For full details see `AVL Documentation <https://avl-core.readthedocs.io/en/latest/>`_.
 
-What is AXI-RAL?
--------------------
+What is AVL-RAL?
+----------------
 
-**AXI-RAL** is the Register Abstraction Layer for the AVL library.
+**AVL-RAL** is the Register Abstraction Layer for the AVL library.
 
 Why Use AVL-RAL?
 ----------------
 
-AVL-RAL is a library designed to provided a simple API for accessing registers and fields within an AVL test-bench. \
+AVL-RAL is a library designed to provide a simple API for accessing registers and fields within an AVL test-bench.
 
 AVL-RAL is quick and easy to integrate into any test-bench provided the registers are defined in `systemrdl <https://github.com/SystemRDL>`_ \
 format or `IPXACT <https://accellera.org/images/downloads/standards/ip-xact/IPXACT-2022_user_guide.pdf>`_ XML format.

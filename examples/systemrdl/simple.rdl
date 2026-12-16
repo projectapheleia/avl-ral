@@ -1,6 +1,22 @@
+addrmap debug_block {
+    name = "Debug Map";
+    desc = "Address map instantiated in the top-level map";
+
+    default regwidth = 32;
+
+    reg {
+        name = "Scratch";
+
+        field {
+            name = "Pattern";
+            sw = rw; hw = r;
+        } PATTERN[31:0] = 0x0;
+    } SCRATCH @ 0x00;
+};
+
 addrmap simple_block {
     name = "Simple Map";
-    desc = "Simple Top-level register map - 2 registers modeling simple peripheral";
+    desc = "Simple Top-level register map - registers, a register array and a nested map modeling simple peripheral";
 
     // Address alignment and bus properties
     addressing = compact;
@@ -57,8 +73,27 @@ addrmap simple_block {
     };
 
     // ---------------------------------------------------------
+    // 3. Register instantiated as an array
+    // ---------------------------------------------------------
+    reg chan_reg {
+        name = "Channel";
+
+        field {
+            name = "Gain";
+            sw = rw; hw = r;
+        } GAIN[7:0] = 0x0;
+
+        field {
+            name = "Offset";
+            sw = rw; hw = r;
+        } OFFSET[15:8] = 0x0;
+    };
+
+    // ---------------------------------------------------------
     // Instantiating the components into the Address Map
     // ---------------------------------------------------------
     status_reg STATUS @ 0x00;   // Force to offset 0x0
     config_reg CONFIG @ 0x04;   // Next register
+    chan_reg   CHAN[4] @ 0x10 += 0x4; // One register per channel
+    debug_block DEBUG @ 0x100;  // Nested address map
 };
