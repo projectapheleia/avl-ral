@@ -87,7 +87,7 @@
             <ipxact:bitOffset>8</ipxact:bitOffset>
             <ipxact:resets>
               <ipxact:reset>
-                <ipxact:value>'h0</ipxact:value>
+                <ipxact:value>'h10</ipxact:value>
               </ipxact:reset>
             </ipxact:resets>
             <ipxact:bitWidth>8</ipxact:bitWidth>
@@ -119,7 +119,7 @@
             <ipxact:bitOffset>0</ipxact:bitOffset>
             <ipxact:resets>
               <ipxact:reset>
-                <ipxact:value>'h0</ipxact:value>
+                <ipxact:value>'h80</ipxact:value>
               </ipxact:reset>
             </ipxact:resets>
             <ipxact:bitWidth>8</ipxact:bitWidth>

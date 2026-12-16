@@ -5,11 +5,16 @@
 ### Added
 - `RegFile`: a register file prints its registers; it printed as `<RegfileNode ...>`. This is how an IP-XACT import presents a nested block.
 - Register arrays: a name or path may name an element, `ARR[2]` or `block.ARR[2]`; without an index, `ARR` or `block.ARR`, it matches every element. Each element has its own HDL handle.
-- Examples: a register array and a nested address map.
+- `Reg.write_fields()` writes any number of fields of a register with one read and one write, and `Reg.read_fields()` reads every field with one read.
+- A write of some of the fields of a register raises `ValueError` where the read-modify-write would change another field: one with `onread`, or one not given with `onwrite`.
+- `Reg.reset_value`, `Reg.reset_mask` and `Field.reset_value`.
+- Examples: a register array and a nested address map, and `write_fields`, `side_effects`, `reset_value` and `predictor`.
 
 ### Changed
 - A register read or write without a callback raises `RuntimeError` in place of an assertion.
 - `Field.write()` no longer reads a register software cannot read; its other fields are written as 0.
+- `find_by_address()` is a look-up in an index of each address map, in place of a search of every node.
+- `Field.write()` of the only field software can write no longer reads the register.
 - Names are matched with case on every platform.
 - An example runs on Verilator unless `SIM` is set.
 - `cocotb` is a declared dependency; `peakrdl`, which was never imported, is not.

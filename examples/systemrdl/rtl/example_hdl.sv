@@ -31,11 +31,11 @@ module example_hdl();
             INT_PEND <= '0;
 
             EN <= '0;
-            PARAM0 <= '0;
+            PARAM0 <= 8'h10;
             PARAM1 <= '0;
 
             for (int i = 0; i < 4; i++) begin
-                GAIN[i] <= '0;
+                GAIN[i] <= 8'h80;
                 OFFSET[i] <= '0;
             end
 

@@ -55,6 +55,38 @@ class Reg(systemrdl.node.RegNode):
 
         return self._root_
 
+    @property
+    def reset_value(self) -> int:
+        """
+        Get the reset value of the register, from the reset value of each field
+
+        A field without a reset value is 0, and is not in reset_mask
+
+        :return: The reset value of the register
+        :rtype: int
+        """
+        value = 0
+        for f in self.fields():
+            if f.reset_value is not None:
+                value = f._replace_(value, f.reset_value)
+
+        return value
+
+    @property
+    def reset_mask(self) -> int:
+        """
+        Get the bits of the register that have a reset value
+
+        :return: The bitmask of the fields with a reset value
+        :rtype: int
+        """
+        mask = 0
+        for f in self.fields():
+            if f.reset_value is not None:
+                mask |= f.bitmask
+
+        return mask
+
     def peek(self) -> int:
         """
         Peek value of register directly from the HDL handles of its fields
@@ -117,6 +149,61 @@ class Reg(systemrdl.node.RegNode):
             raise RuntimeError(f"{self.get_path()} has no write callback")
 
         await root.write_callback(self.absolute_address, value)
+
+    async def read_fields(self) -> dict[str, int]:
+        """
+        Read the value of every field, by one read of the register
+
+        :return: The value of each field, by name
+        :rtype: dict[str, int]
+        """
+
+        value = await self.read()
+        return {f.inst_name : f._extract_(value) for f in self.fields()}
+
+    async def write_fields(self, **values : int) -> None:
+        """
+        Write the value of one or more fields, by one read-modify-write of the register
+
+        The fields not given keep their value. The register is not read when every field software
+        can write is given, or when software cannot read it: the fields not given are then written as 0
+
+        A read-modify-write is refused, with ValueError, where it would do more than keep the fields
+        not given: where a read changes a field of the register (onread), or where the write back of
+        a field not given changes it (onwrite). Give every field software can write, so there is no read
+
+        :param values: The value to write to each field, by name
+        :type values: int
+        :return: None
+        """
+
+        fields = {f.inst_name : f for f in self.fields()}
+
+        unknown = [name for name in values if name not in fields]
+        if unknown:
+            raise ValueError(f"{self.get_path()} has no field {', '.join(unknown)}")
+
+        # The fields to keep, which takes a read
+        keep = [f for f in fields.values() if f.is_sw_writable and f.inst_name not in values]
+
+        value = 0
+        if keep and self.has_sw_readable:
+            onread = [f for f in fields.values() if f.is_sw_readable and f.get_property("onread") is not None]
+            onwrite = [f for f in keep if f.get_property("onwrite") is not None]
+            if onread or onwrite:
+                effects = [f"{f.inst_name} (onread = {f.get_property('onread').name})" for f in onread]
+                effects += [f"{f.inst_name} (onwrite = {f.get_property('onwrite').name})" for f in onwrite]
+                raise ValueError(
+                    f"{self.get_path()}: a write of {', '.join(values)} alone is a read-modify-write, which would change {', '.join(effects)}. "
+                    f"Give {', '.join(f.inst_name for f in keep)} as well, so the register is not read"
+                )
+
+            value = await self.read()
+
+        for name, v in values.items():
+            value = fields[name]._replace_(value, v)
+
+        await self.write(value)
 
 
 # Monkey Patch

@@ -9,6 +9,9 @@ Once the register definitions have been imported :doc:`avl_ral._ral.RAL </module
 
 These functions return a list of Register and / or field objects that match the given criteria. Full path names (including "." separators) and / or wildcards (including "*") are supported.
 
+A search by address is a look-up, so :any:`RAL.find_by_address` can be called for every transaction a monitor sees on a bus. \
+The ``predictor`` example follows the value of every field this way, whoever drives the bus.
+
 Each element of a register array is returned as a node of its own. An element is named by its index, ``ARR[2]`` or ``block.ARR[2]``; \
 a name without an index matches every element.
 
@@ -64,6 +67,70 @@ When performed on a field accesses are performed on the parent register as read-
 This matches how software would implement a field specific update. A register software cannot read is not read: its other fields are written as 0.
 
 Implementing front-door access via AVL-AXI or AVL-APB callbacks is trivial.
+
+Several Fields In One Access
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Writing fields one at a time costs a read and a write of the register for each field. :any:`Reg.write_fields` writes any number of \
+fields of a register with one read and one write, and :any:`Reg.read_fields` reads every field with one read.
+
+.. code-block:: python
+
+        config = self.ral.find_by_name(name="CONFIG")[0]
+
+        # One read and one write: PARAM0 keeps its value
+        await config.write_fields(EN=1, PARAM1=0xcafe)
+
+        # Every field given: no read, one write
+        await config.write_fields(EN=1, PARAM0=0x55, PARAM1=0xcafe)
+
+        # One read: {"EN" : 1, "PARAM0" : 0x55, "PARAM1" : 0xcafe}
+        fields = await config.read_fields()
+
+A name that is not a field of the register raises ``ValueError``. See the ``write_fields`` example.
+
+The register is not read when every field software can write is given, as there is then nothing to keep.
+
+Fields With Side Effects
+~~~~~~~~~~~~~~~~~~~~~~~~
+
+A write of some of the fields of a register is a read-modify-write, and that is wrong where the register has:
+
+- a field a read changes (``onread``): the read clears a count that has not been looked at
+
+- a field a write changes (``onwrite``), that is not given: the write back of a 1 clears an interrupt that has not been handled
+
+:any:`Reg.write_fields` and :any:`Field.write` refuse such a write with a ``ValueError`` that names the fields. \
+Give every field software can write, so the register is not read.
+
+.. code-block:: python
+
+        # IRQ has two write-one-to-clear fields, DONE and ERR
+
+        # Refused: the write back of ERR as it was read would clear it
+        await irq.write_fields(DONE=1)
+
+        # No read: DONE is cleared, and the 0 leaves ERR as it is
+        await irq.write_fields(DONE=1, ERR=0)
+
+See the ``side_effects`` example.
+
+Reset Values
+~~~~~~~~~~~~
+
+:any:`Reg.reset_value` is the reset value of a register, built from the reset value of each field in the definition, \
+and :any:`Field.reset_value` that of one field. A field with no reset, or one reset from a signal, has no reset value: \
+:any:`Reg.reset_mask` is the bits of the register that do.
+
+A reset is checked by a front-door read of every register, which covers the read path as well as the state.
+
+.. code-block:: python
+
+        for reg in self.ral.find_by_name(types=RegNode):
+            rdata = await reg.read()
+            assert rdata & reg.reset_mask == reg.reset_value
+
+See the ``reset_value`` example, which applies a reset in the middle of a test.
 
 Back-Door Access
 ----------------

@@ -10,7 +10,7 @@ import avl
 from peakrdl_ipxact import IPXACTImporter
 from systemrdl import RDLCompileError, RDLCompiler
 from systemrdl.component import Addrmap
-from systemrdl.node import FieldNode, RegNode, RootNode
+from systemrdl.node import AddressableNode, FieldNode, Node, RegNode, RootNode
 
 
 class RAL(avl.Component):
@@ -164,6 +164,8 @@ class RAL(avl.Component):
         """
         Find a node by Address
 
+        A search is a look-up, so is quick enough to call for every transaction on a bus
+
         :param addrmaps: The address maps to search, all by default
         :type addrmaps: Iterable[RootNode]
         :param address: The address to search for
@@ -174,17 +176,41 @@ class RAL(avl.Component):
         :rtype: list[RegNode | FieldNode]
         """
 
-        matches = []
+        if addrmaps is None:
+            addrmaps = self._addrmaps_.values()
 
-        for m in self.find_by_name(addrmaps=addrmaps, name = "*", types=types):
-            if isinstance(m, FieldNode):
-                if m.parent.absolute_address == address:
-                    matches.append(m)
-            else:
-                if m.absolute_address == address:
-                    matches.append(m)
+        if types is None:
+            types = (RegNode, FieldNode)
+
+        matches = []
+        for addrmap in addrmaps:
+            matches += [node for node in self._address_index_(addrmap).get(address, []) if isinstance(node, types)]
 
         return matches
+
+    def _address_index_(self, addrmap : Node) -> dict[int, list[Node]]:
+        """
+        Get the nodes of an address map by address, a field at the address of its register
+
+        The index is built on the first search of the address map, and kept with it
+
+        :param addrmap: The address map to index
+        :type addrmap: Node
+        :return: The nodes at each address
+        :rtype: dict[int, list[Node]]
+        """
+
+        index = getattr(addrmap, "_address_index_", None)
+        if index is None:
+            index = {}
+            for node in addrmap.descendants(unroll=True):
+                if isinstance(node, FieldNode):
+                    index.setdefault(node.parent.absolute_address, []).append(node)
+                elif isinstance(node, AddressableNode):
+                    index.setdefault(node.absolute_address, []).append(node)
+            addrmap._address_index_ = index
+
+        return index
 
     def assign_callbacks(self, addrmaps : Iterable[RootNode] | None = None, read : Callable[[int], Awaitable[int]] | None = None, write : Callable[[int, int], Awaitable[None]] | None = None) -> None:
         """

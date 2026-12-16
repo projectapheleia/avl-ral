@@ -82,6 +82,17 @@ class Field(systemrdl.node.FieldNode):
         mask = (1 << self.width) - 1
         return mask << self.low
 
+    @property
+    def reset_value(self) -> int | None:
+        """
+        Get the reset value of the field
+
+        :return: The reset value, None if the field has no reset or is reset from a signal or another field
+        :rtype: int | None
+        """
+        reset = self.get_property("reset")
+        return reset if isinstance(reset, int) else None
+
     def _hdl_(self) -> LogicObject | None:
         """
         Get the HDL handle assigned to the field
@@ -147,14 +158,15 @@ class Field(systemrdl.node.FieldNode):
 
         A register software cannot read is not read: its other fields are written as 0
 
+        The write is refused, with ValueError, where the read-modify-write would change another field
+        of the register: see :any:`Reg.write_fields`
+
         :param value: The value to write
         :type value: int
         :return: None
         """
 
-        rdval = await self.parent.read() if self.parent.has_sw_readable else 0
-        wrval = self._replace_(rdval, value)
-        await self.parent.write(wrval)
+        await self.parent.write_fields(**{self.inst_name : value})
 
 # Monkey Patch
 substitute(systemrdl.node.FieldNode, Field)

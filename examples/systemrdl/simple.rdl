@@ -62,7 +62,7 @@ addrmap simple_block {
             name = "Parameter 0";
             desc = "Simple parameter";
             sw = rw; hw = r;
-        } PARAM0[15:8]= 0x0;
+        } PARAM0[15:8]= 0x10;
 
         field {
             name = "Parameter 1";
@@ -81,7 +81,7 @@ addrmap simple_block {
         field {
             name = "Gain";
             sw = rw; hw = r;
-        } GAIN[7:0] = 0x0;
+        } GAIN[7:0] = 0x80;
 
         field {
             name = "Offset";

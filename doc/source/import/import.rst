@@ -89,7 +89,7 @@ Results in:
                             Current Value   : 0x1
                     Field: PARAM0
                             Bits            : [15:8]
-                            Reset           : 0
+                            Reset           : 16
                             SW Access       : RW
                             HW Access       : R
                             Current Value   : 0x55
@@ -106,7 +106,7 @@ Results in:
                     Shared          : False
                     Field: GAIN
                             Bits            : [7:0]
-                            Reset           : 0
+                            Reset           : 128
                             SW Access       : RW
                             HW Access       : R
                             Current Value   : 0x10
@@ -123,7 +123,7 @@ Results in:
                     Shared          : False
                     Field: GAIN
                             Bits            : [7:0]
-                            Reset           : 0
+                            Reset           : 128
                             SW Access       : RW
                             HW Access       : R
                             Current Value   : 0x11
@@ -140,7 +140,7 @@ Results in:
                     Shared          : False
                     Field: GAIN
                             Bits            : [7:0]
-                            Reset           : 0
+                            Reset           : 128
                             SW Access       : RW
                             HW Access       : R
                             Current Value   : 0x12
@@ -157,7 +157,7 @@ Results in:
                     Shared          : False
                     Field: GAIN
                             Bits            : [7:0]
-                            Reset           : 0
+                            Reset           : 128
                             SW Access       : RW
                             HW Access       : R
                             Current Value   : 0x13

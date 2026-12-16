@@ -1,0 +1,64 @@
+addrmap side_effects {
+    name = "Side Effects";
+    desc = "Registers with fields that change when they are read or written";
+
+    addressing = compact;
+    default regwidth = 32;
+
+    // ---------------------------------------------------------
+    // 1. Plain register: a read or a write changes nothing else
+    // ---------------------------------------------------------
+    reg {
+        name = "Control";
+
+        field {
+            name = "Enable";
+            sw = rw; hw = r;
+        } EN[0:0] = 0x0;
+
+        field {
+            name = "Mode";
+            sw = rw; hw = r;
+        } MODE[3:1] = 0x0;
+    } CTRL @ 0x00;
+
+    // ---------------------------------------------------------
+    // 2. Interrupt status: hardware sets a bit, a write of 1 clears it
+    // ---------------------------------------------------------
+    reg {
+        name = "Interrupt Status";
+
+        field {
+            name = "Done";
+            sw = rw; hw = w; onwrite = woclr;
+        } DONE[0:0] = 0x0;
+
+        field {
+            name = "Error";
+            sw = rw; hw = w; onwrite = woclr;
+        } ERR[1:1] = 0x0;
+    } IRQ @ 0x04;
+
+    // ---------------------------------------------------------
+    // 3. Event counter: a read clears the count
+    // ---------------------------------------------------------
+    reg {
+        name = "Events";
+
+        field {
+            name = "Count";
+            desc = "Events since the last read";
+            sw = r; hw = w; onread = rclr;
+        } COUNT[7:0] = 0x0;
+
+        field {
+            name = "Limit";
+            sw = rw; hw = r;
+        } LIMIT[15:8] = 0x0;
+
+        field {
+            name = "Step";
+            sw = rw; hw = r;
+        } STEP[19:16] = 0x0;
+    } EVENTS @ 0x08;
+};
