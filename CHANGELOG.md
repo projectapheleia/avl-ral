@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [v1.0.0] - 2026-12-16
 
 ### Added
 - `RegFile`: a register file prints its registers; it printed as `<RegfileNode ...>`. This is how an IP-XACT import presents a nested block.

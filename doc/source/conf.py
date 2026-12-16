@@ -21,7 +21,7 @@ sys.path.insert(0, os.path.abspath('../../avl_ral'))
 project = 'avl-ral'
 copyright = '2026, apheleia'
 author = 'apheleia'
-release = '0.1'
+release = '1.0.0'
 
 # -- General configuration ---------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#general-configuration

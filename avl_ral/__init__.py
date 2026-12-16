@@ -10,7 +10,7 @@ from ._reg import Reg
 from ._regfile import RegFile
 
 # Add version
-__version__: str = "0.1.0"
+__version__: str = "1.0.0"
 
 __all__ = ["RAL",
            "Reg",
