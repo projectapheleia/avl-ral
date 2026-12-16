@@ -6,7 +6,9 @@
 from typing import Any
 
 import systemrdl.node
+from systemrdl.rdltypes import OnReadType, OnWriteType
 
+from . import _shadow
 from ._node import substitute
 
 
@@ -38,7 +40,6 @@ class Reg(systemrdl.node.RegNode):
 
         return _str_
 
-
     def get_root(self) -> systemrdl.node.Node:
         """
         Get the root of the register, where the callbacks are assigned
@@ -47,13 +48,171 @@ class Reg(systemrdl.node.RegNode):
         :rtype: systemrdl.node.Node
         """
         if not hasattr(self, "_root_"):
-            curr = self
-            while curr.parent is not None:
-                curr = curr.parent
-
-            self._root_ = curr
+            self._root_ = _shadow.get_root(self)
 
         return self._root_
+
+    def _shadow_holds_(self, f : systemrdl.node.FieldNode) -> bool:
+        """
+        Whether the shadow can hold the value of a field: only software changes it, by a plain write
+
+        :param f: The field
+        :type f: systemrdl.node.FieldNode
+        :return: True if the field is held in the shadow
+        :rtype: bool
+        """
+        if f.is_volatile:
+            return False
+        if f.get_property("onwrite") is not None:
+            return False
+        if f.get_property("swwe") or f.get_property("swwel"):
+            return False
+
+        return True
+
+    def _shadow_no_effect_(self, f : systemrdl.node.FieldNode) -> int | None:
+        """
+        Get the value to write to a field that leaves it as it is, whatever it holds
+
+        :param f: The field
+        :type f: systemrdl.node.FieldNode
+        :return: The value, None if every write changes the field or sets its value
+        :rtype: int | None
+        """
+        onwrite = f.get_property("onwrite")
+
+        # A write of 0 leaves the field as it is
+        if onwrite in (OnWriteType.woset, OnWriteType.woclr, OnWriteType.wot):
+            return 0
+
+        # A write of 1 leaves the field as it is
+        if onwrite in (OnWriteType.wzs, OnWriteType.wzc, OnWriteType.wzt):
+            return f.bitmask >> f.low
+
+        return None
+
+    def _shadow_needs_read_(self) -> list[systemrdl.node.FieldNode]:
+        """
+        Get the fields of the register the shadow can never keep: a write that does not give one reads the register
+
+        :return: The fields software can write that the shadow does not hold, and that no write leaves as they are
+        :rtype: list[systemrdl.node.FieldNode]
+        """
+        fields = []
+        for f in self.fields():
+            if f.is_sw_writable and not self._shadow_holds_(f) and self._shadow_no_effect_(f) is None:
+                fields.append(f)
+
+        return fields
+
+    def _shadow_warn_(self, keep : list[systemrdl.node.FieldNode]) -> None:
+        """
+        Warn, once for the register, that a write could not use the shadow as it has to keep a field hardware changes
+
+        :param keep: The fields the write does not give
+        :type keep: list[systemrdl.node.FieldNode]
+        :return: None
+        """
+        needs_read = [f.inst_name for f in self._shadow_needs_read_()]
+        names = ", ".join(f.inst_name for f in keep if f.inst_name in needs_read)
+
+        warned = _shadow.get_warned(self)
+        if names and self.get_path() not in warned:
+            warned.add(self.get_path())
+            self.get_root().ral.warning(f"Shadow is on for {self.get_path()}, but hardware changes {names}: a write that does not give {names} reads the register")
+
+    def _shadow_get_(self) -> tuple[int, int]:
+        """
+        Get the shadow of the register, which starts as the reset value of the fields it can hold
+
+        :return: The value, and the bits of it that are known
+        :rtype: tuple[int, int]
+        """
+        values = _shadow.get_values(self)
+        path = self.get_path()
+
+        if path not in values:
+            value = 0
+            known = 0
+            for f in self.fields():
+                if self._shadow_holds_(f) and f.reset_value is not None:
+                    value = f._replace_(value, f.reset_value)
+                    known |= f.bitmask
+            values[path] = (value, known)
+
+        return values[path]
+
+    def _shadow_read_(self, rdval : int) -> None:
+        """
+        Update the shadow of the register after a read
+
+        :param rdval: The value read
+        :type rdval: int
+        :return: None
+        """
+        value, known = self._shadow_get_()
+
+        for f in self.fields():
+            if not self._shadow_holds_(f):
+                continue
+
+            if f.is_sw_readable:
+                value = f._replace_(value, f._extract_(rdval))
+                known |= f.bitmask
+
+            # The read itself may change the field
+            onread = f.get_property("onread")
+            if onread == OnReadType.rclr:
+                value = f._replace_(value, 0)
+                known |= f.bitmask
+            elif onread == OnReadType.rset:
+                value = f._replace_(value, f.bitmask >> f.low)
+                known |= f.bitmask
+            elif onread is not None:
+                known &= ~f.bitmask
+
+        _shadow.get_values(self)[self.get_path()] = (value, known)
+
+    def _shadow_write_(self, wrval : int) -> None:
+        """
+        Update the shadow of the register after a write
+
+        :param wrval: The value written
+        :type wrval: int
+        :return: None
+        """
+        value, known = self._shadow_get_()
+
+        for f in self.fields():
+            if self._shadow_holds_(f) and f.is_sw_writable:
+                value = f._replace_(value, f._extract_(wrval))
+                known |= f.bitmask
+
+        _shadow.get_values(self)[self.get_path()] = (value, known)
+
+    def _shadow_keep_(self, keep : list[systemrdl.node.FieldNode]) -> int | None:
+        """
+        Get the value to write to the fields a write does not give, without a read of the register
+
+        :param keep: The fields not given
+        :type keep: list[systemrdl.node.FieldNode]
+        :return: The value of the register with each field to keep, None if any of them needs a read
+        :rtype: int | None
+        """
+        value, known = self._shadow_get_()
+
+        wrval = 0
+        for f in keep:
+            no_effect = self._shadow_no_effect_(f)
+
+            if no_effect is not None:
+                wrval = f._replace_(wrval, no_effect)
+            elif self._shadow_holds_(f) and (known & f.bitmask) == f.bitmask:
+                wrval = f._replace_(wrval, f._extract_(value))
+            else:
+                return None
+
+        return wrval
 
     @property
     def reset_value(self) -> int:
@@ -132,7 +291,12 @@ class Reg(systemrdl.node.RegNode):
         if not hasattr(root, "read_callback"):
             raise RuntimeError(f"{self.get_path()} has no read callback")
 
-        return await root.read_callback(self.absolute_address)
+        value = await root.read_callback(self.absolute_address)
+
+        # Kept whether or not the shadow is on, so it is right when it is turned on
+        self._shadow_read_(value)
+
+        return value
 
     async def write(self, value : int) -> None:
         """
@@ -149,6 +313,8 @@ class Reg(systemrdl.node.RegNode):
             raise RuntimeError(f"{self.get_path()} has no write callback")
 
         await root.write_callback(self.absolute_address, value)
+
+        self._shadow_write_(value)
 
     async def read_fields(self) -> dict[str, int]:
         """
@@ -172,6 +338,10 @@ class Reg(systemrdl.node.RegNode):
         not given: where a read changes a field of the register (onread), or where the write back of
         a field not given changes it (onwrite). Give every field software can write, so there is no read
 
+        With the shadow on (see :any:`RAL.set_shadow`) the fields not given are taken from the value
+        last written or read, and the register is not read. A field hardware can change is not held
+        in the shadow: a write that has to keep one reads the register, as it does with the shadow off
+
         :param values: The value to write to each field, by name
         :type values: int
         :return: None
@@ -186,8 +356,16 @@ class Reg(systemrdl.node.RegNode):
         # The fields to keep, which takes a read
         keep = [f for f in fields.values() if f.is_sw_writable and f.inst_name not in values]
 
-        value = 0
-        if keep and self.has_sw_readable:
+        value = None
+        if not keep:
+            value = 0
+        elif _shadow.get_shadow(self):
+            value = self._shadow_keep_(keep)
+            if value is None:
+                self._shadow_warn_(keep)
+
+        # The fields to keep are not in the shadow, so are read
+        if value is None and self.has_sw_readable:
             onread = [f for f in fields.values() if f.is_sw_readable and f.get_property("onread") is not None]
             onwrite = [f for f in keep if f.get_property("onwrite") is not None]
             if onread or onwrite:
@@ -199,6 +377,10 @@ class Reg(systemrdl.node.RegNode):
                 )
 
             value = await self.read()
+
+        # Software cannot read the register
+        if value is None:
+            value = 0
 
         for name, v in values.items():
             value = fields[name]._replace_(value, v)

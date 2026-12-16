@@ -12,6 +12,8 @@ from systemrdl import RDLCompileError, RDLCompiler
 from systemrdl.component import Addrmap
 from systemrdl.node import AddressableNode, FieldNode, Node, RegNode, RootNode
 
+from . import _shadow
+
 
 class RAL(avl.Component):
     def __init__(self, name : str, parent : avl.Component | None) -> None:
@@ -46,6 +48,20 @@ class RAL(avl.Component):
 
         return _str_
 
+    def _default_addrmaps_(self, addrmaps : Iterable[Node] | None) -> Iterable[Node]:
+        """
+        Get the address maps to work on
+
+        :param addrmaps: The address maps given, or None
+        :type addrmaps: Iterable[Node] | None
+        :return: The address maps given, every address map if None
+        :rtype: Iterable[Node]
+        """
+        if addrmaps is None:
+            return self._addrmaps_.values()
+
+        return addrmaps
+
     def _assign_addrmaps_(self) -> None:
         """
         Assign the address maps to the component
@@ -68,6 +84,9 @@ class RAL(avl.Component):
         for name, comp in addrmaps.items():
             if name not in self._addrmaps_ and id(comp) not in nested:
                 self._addrmaps_[name] = self._rdlc_.elaborate(name)
+
+                # For a register to log through the RAL
+                self._addrmaps_[name].ral = self
 
     def _load_rdl_(self, path : str) -> None:
         """
@@ -134,8 +153,7 @@ class RAL(avl.Component):
         :rtype: list[RegNode | FieldNode]
         """
 
-        if addrmaps is None:
-            addrmaps = self._addrmaps_.values()
+        addrmaps = self._default_addrmaps_(addrmaps)
 
         if types is None:
             types = (RegNode, FieldNode)
@@ -176,8 +194,7 @@ class RAL(avl.Component):
         :rtype: list[RegNode | FieldNode]
         """
 
-        if addrmaps is None:
-            addrmaps = self._addrmaps_.values()
+        addrmaps = self._default_addrmaps_(addrmaps)
 
         if types is None:
             types = (RegNode, FieldNode)
@@ -212,6 +229,59 @@ class RAL(avl.Component):
 
         return index
 
+    def set_shadow(self, enable : bool | None = True, nodes : Iterable[Node] | None = None) -> None:
+        """
+        Turn the shadow on or off
+
+        With the shadow on, a write of some of the fields of a register takes the fields not given
+        from the value last written or read, in place of a read of the register
+
+        A setting applies to a node and everything below it without a setting of its own.
+        The shadow is off unless it is set
+
+        The shadow cannot hold a field hardware changes, so a write that does not give one still reads
+        the register. The first such write of a register gives a warning
+
+        :param enable: True for on, False for off, None to go back to the setting of the node above
+        :type enable: bool | None
+        :param nodes: The address maps, register files or registers to set, every address map by default
+        :type nodes: Iterable[Node]
+        :return: None
+        """
+
+        nodes = self._default_addrmaps_(nodes)
+
+        for node in nodes:
+            if isinstance(node, RootNode):
+                node = node.top
+            _shadow.set_shadow(node, enable)
+
+
+    def get_shadow(self, node : Node) -> bool:
+        """
+        Get whether the shadow is on for a node: its own setting, or that of the nearest node above with one
+
+        :param node: The address map, register file or register
+        :type node: Node
+        :return: True if the shadow is on
+        :rtype: bool
+        """
+        return _shadow.get_shadow(node)
+
+    def reset_shadow(self, addrmaps : Iterable[RootNode] | None = None) -> None:
+        """
+        Return the shadow of every register to its reset value. Call it when the hardware is reset
+
+        :param addrmaps: The address maps to reset, all by default
+        :type addrmaps: Iterable[RootNode]
+        :return: None
+        """
+
+        addrmaps = self._default_addrmaps_(addrmaps)
+
+        for addrmap in addrmaps:
+            _shadow.get_values(addrmap).clear()
+
     def assign_callbacks(self, addrmaps : Iterable[RootNode] | None = None, read : Callable[[int], Awaitable[int]] | None = None, write : Callable[[int, int], Awaitable[None]] | None = None) -> None:
         """
         Assign callbacks to the RAL
@@ -227,8 +297,7 @@ class RAL(avl.Component):
         :return: None
         """
 
-        if addrmaps is None:
-            addrmaps = self._addrmaps_.values()
+        addrmaps = self._default_addrmaps_(addrmaps)
 
         for addrmap in addrmaps:
             if read is not None:

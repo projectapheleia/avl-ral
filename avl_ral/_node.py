@@ -25,4 +25,20 @@ def substitute(base : type, cls : type) -> None:
         if names is not None and base in names:
             names[cls] = names[base]
 
-__all__ = ["substitute"]
+
+def children_str(node : systemrdl.node.Node) -> str:
+    """
+    Get the string of every child of a node, each element of an array
+
+    :param node: The address map or register file
+    :type node: systemrdl.node.Node
+    :return: The formatted string
+    :rtype: str
+    """
+    _str_ = ""
+    for child in node.children(unroll=True):
+        _str_ += str(child)
+
+    return _str_
+
+__all__ = ["substitute", "children_str"]

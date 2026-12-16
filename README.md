@@ -20,6 +20,7 @@ AVL-RAL requires [CocoTB 2.0](https://docs.cocotb.org/en/development/upgrade-2.0
 - Search for registers and fields by name, path or address, including the elements of register arrays
 - Front-door access to registers and fields through user read / write callbacks
 - Several fields of a register written or read in one access
+- Optional shadow, per address map or per register, to write a field without a read of its register
 - Reset value of every register and field, for reset checks
 - Back-door access to registers and fields through peek / poke of HDL handles
 
@@ -91,6 +92,7 @@ make -j 8 clean
 | `systemrdl`    | Import from SystemRDL, front-door and back-door access, register arrays, nested address maps |
 | `ipxact`       | The same test, with the registers imported from IP-XACT |
 | `write_fields` | Several fields of a register written or read in one access |
+| `shadow`       | A field written without a read of its register, per address map or per register, and the fields hardware changes that still take the read |
 | `reset_value`  | A reset in the middle of a test, checked by a front-door read of every register |
 | `side_effects` | Writes of clear-on-read and write-one-to-clear registers, and the read-modify-write that is refused |
 | `predictor`    | The value of every field followed from a bus monitor, whoever drives the bus |

@@ -5,7 +5,7 @@
 
 import systemrdl.node
 
-from ._node import substitute
+from ._node import children_str, substitute
 
 
 class RegFile(systemrdl.node.RegfileNode):
@@ -18,14 +18,7 @@ class RegFile(systemrdl.node.RegfileNode):
         :rtype: str
         """
 
-        _str_ = ""
-        _str_ += f"RegFile: {self.get_path_segment():<16}\n"
-
-        # Add in all children, each element of an array
-        for f in self.children(unroll=True):
-            _str_ += str(f)
-
-        return _str_
+        return f"RegFile: {self.get_path_segment():<16}\n" + children_str(self)
 
 
 # Monkey Patch

@@ -1,0 +1,110 @@
+addrmap afe_block {
+    name = "Analog Front End";
+    desc = "Trim registers: only software changes them";
+
+    default regwidth = 32;
+
+    reg trim_reg {
+        name = "Trim";
+
+        field {
+            name = "Coarse";
+            sw = rw; hw = r;
+        } COARSE[7:0] = 0x0;
+
+        field {
+            name = "Fine";
+            sw = rw; hw = r;
+        } FINE[15:8] = 0x0;
+    };
+
+    trim_reg TRIM0 @ 0x00;
+    trim_reg TRIM1 @ 0x04;
+};
+
+addrmap device {
+    name = "Device";
+    desc = "A device that runs a command, counts it and raises an interrupt when it is done";
+
+    addressing = compact;
+    default regwidth = 32;
+
+    // ---------------------------------------------------------
+    // 1. Configuration: only software changes it
+    // ---------------------------------------------------------
+    reg {
+        name = "Configuration";
+
+        field {
+            name = "Enable";
+            sw = rw; hw = r;
+        } EN[0:0] = 0x0;
+
+        field {
+            name = "Mode";
+            sw = rw; hw = r;
+        } MODE[3:1] = 0x0;
+
+        field {
+            name = "Gain";
+            sw = rw; hw = r;
+        } GAIN[15:8] = 0x80;
+    } CONFIG @ 0x00;
+
+    // ---------------------------------------------------------
+    // 2. Command: hardware clears START when the command has run
+    // ---------------------------------------------------------
+    reg {
+        name = "Command";
+
+        field {
+            name = "Start";
+            desc = "Written 1 to run a command, cleared by hardware";
+            sw = rw; hw = rw;
+        } START[0:0] = 0x0;
+
+        field {
+            name = "Speed";
+            sw = rw; hw = r;
+        } SPEED[3:1] = 0x0;
+    } CMD @ 0x04;
+
+    // ---------------------------------------------------------
+    // 3. Events: hardware counts the commands, software may set the count
+    // ---------------------------------------------------------
+    reg {
+        name = "Events";
+
+        field {
+            name = "Count";
+            sw = rw; hw = rw;
+        } COUNT[7:0] = 0x0;
+
+        field {
+            name = "Limit";
+            sw = rw; hw = r;
+        } LIMIT[15:8] = 0x0;
+    } EVENTS @ 0x08;
+
+    // ---------------------------------------------------------
+    // 4. Interrupt status: hardware sets a bit, a write of 1 clears it
+    // ---------------------------------------------------------
+    reg {
+        name = "Interrupt Status";
+
+        field {
+            name = "Done";
+            sw = rw; hw = w; onwrite = woclr;
+        } DONE[0:0] = 0x0;
+
+        field {
+            name = "Overflow";
+            sw = rw; hw = w; onwrite = woclr;
+        } OVERFLOW[1:1] = 0x0;
+    } IRQ @ 0x0c;
+
+    // ---------------------------------------------------------
+    // 5. An address map inside the address map
+    // ---------------------------------------------------------
+    afe_block AFE @ 0x100;
+};

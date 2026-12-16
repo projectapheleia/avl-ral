@@ -11,3 +11,4 @@ All Modules
    avl_ral._ral
    avl_ral._reg
    avl_ral._regfile
+   avl_ral._shadow

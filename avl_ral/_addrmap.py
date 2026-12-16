@@ -5,7 +5,7 @@
 
 import systemrdl.node
 
-from ._node import substitute
+from ._node import children_str, substitute
 
 
 class AddrMap(systemrdl.node.AddrmapNode):
@@ -18,14 +18,7 @@ class AddrMap(systemrdl.node.AddrmapNode):
         :rtype: str
         """
 
-        _str_ = ""
-        _str_ += f"AddrMap: {self.inst_name:<16}\n"
-
-        # Add in all children, each element of an array
-        for f in self.children(unroll=True):
-            _str_ += str(f)
-
-        return _str_
+        return f"AddrMap: {self.inst_name:<16}\n" + children_str(self)
 
 
 

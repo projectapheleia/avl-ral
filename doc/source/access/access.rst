@@ -115,6 +115,58 @@ Give every field software can write, so the register is not read.
 
 See the ``side_effects`` example.
 
+The Shadow
+~~~~~~~~~~
+
+A write of some of the fields of a register has to keep the fields not given. By default they are read from the hardware, \
+a read and a write on the bus. With the shadow on they are taken from the value the RAL last wrote or read: one write, and no read.
+
+The shadow is off unless it is turned on: for everything, for an address map or register file, or for one register. \
+A setting applies to everything below it that has no setting of its own.
+
+.. code-block:: python
+
+        # On for every address map
+        self.ral.set_shadow()
+
+        # Off for one register
+        self.ral.set_shadow(False, [config])
+
+        # On for one address map inside the address map, and back to the setting above
+        afe = self.ral.find_by_name(name="AFE", types=AddrmapNode)
+        self.ral.set_shadow(True, afe)
+        self.ral.set_shadow(None, afe)
+
+        # One write, no read: MODE and GAIN are kept from the shadow
+        await config.write_fields(EN=1)
+
+The shadow is only right for a field that nothing but software changes, which AVL-RAL knows from the definition. \
+Turning it on is safe for any register: a write that has to keep any other field reads the register, as it does with the shadow off. \
+The first time a write of a register reads it to keep a field hardware changes, a warning says so, once for the register.
+
+.. list-table::
+   :header-rows: 1
+
+   * - A field not given
+     - With the shadow on
+   * - Only software changes it (``hw = r``)
+     - Kept from the shadow, no read
+   * - A write of 0, or of 1, leaves it as it is (``onwrite = woclr``, ``woset``, ``wot``, ``wzc``, ``wzs``, ``wzt``)
+     - Written with that value, no read
+   * - Hardware changes it (``hw = w`` or ``rw``, a counter, ``hwset``, ``hwclr``, ``singlepulse``)
+     - The register is read
+   * - Its write is enabled by hardware (``swwe``, ``swwel``), or it has no reset value and has not been written or read
+     - The register is read
+
+The shadow starts as the reset value of each register, and follows every write and read made through the RAL, \
+with the shadow on or off. Two things it cannot see, and has to be told:
+
+- A reset of the hardware: call :any:`RAL.reset_shadow`.
+
+- A write that does not come through the RAL: a read of the register through the RAL brings the shadow up to date.
+
+See the ``shadow`` example, which counts the accesses on the bus for each of these.
+
 Reset Values
 ~~~~~~~~~~~~
 
