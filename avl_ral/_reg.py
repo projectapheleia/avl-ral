@@ -279,6 +279,47 @@ class Reg(systemrdl.node.RegNode):
             v = f._extract_(value)
             f.poke(v)
 
+    def _fields_by_name_(self, names : list[str]) -> dict[str, systemrdl.node.FieldNode]:
+        """
+        Get the fields of the register by name, having checked the names given are fields of it
+
+        :param names: The names to check
+        :type names: list[str]
+        :return: Every field of the register, by name
+        :rtype: dict[str, systemrdl.node.FieldNode]
+        """
+        fields = {f.inst_name : f for f in self.fields()}
+
+        unknown = [name for name in names if name not in fields]
+        if unknown:
+            raise ValueError(f"{self.get_path()} has no field {', '.join(unknown)}")
+
+        return fields
+
+    def peek_fields(self) -> dict[str, int | None]:
+        """
+        Peek the value of every field directly from its HDL handle
+
+        :return: The value of each field, by name, None for a field without a HDL handle
+        :rtype: dict[str, int | None]
+        """
+        return {f.inst_name : f.peek() for f in self.fields()}
+
+    def poke_fields(self, **values : Any) -> None:
+        """
+        Poke the value of one or more fields directly to their HDL handles
+
+        The fields not given are not poked, nor is a field without a HDL handle
+
+        :param values: The value to poke to each field, by name
+        :type values: Any
+        :return: None
+        """
+        fields = self._fields_by_name_(list(values))
+
+        for name, v in values.items():
+            fields[name].poke(v)
+
     async def read(self) -> int:
         """
         Read the value of the register
@@ -347,11 +388,7 @@ class Reg(systemrdl.node.RegNode):
         :return: None
         """
 
-        fields = {f.inst_name : f for f in self.fields()}
-
-        unknown = [name for name in values if name not in fields]
-        if unknown:
-            raise ValueError(f"{self.get_path()} has no field {', '.join(unknown)}")
+        fields = self._fields_by_name_(list(values))
 
         # The fields to keep, which takes a read
         keep = [f for f in fields.values() if f.is_sw_writable and f.inst_name not in values]

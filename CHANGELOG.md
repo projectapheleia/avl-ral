@@ -6,6 +6,7 @@
 - `RegFile`: a register file prints its registers; it printed as `<RegfileNode ...>`. This is how an IP-XACT import presents a nested block.
 - Register arrays: a name or path may name an element, `ARR[2]` or `block.ARR[2]`; without an index, `ARR` or `block.ARR`, it matches every element. Each element has its own HDL handle.
 - `Reg.write_fields()` writes any number of fields of a register with one read and one write, and `Reg.read_fields()` reads every field with one read.
+- `Reg.poke_fields()` pokes the fields given, by name, and `Reg.peek_fields()` peeks every field by name.
 - A write of some of the fields of a register raises `ValueError` where the read-modify-write would change another field: one with `onread`, or one not given with `onwrite`.
 - The shadow: `RAL.set_shadow()`, for every address map or for the address maps, register files and registers given, takes the fields a write does not give from the value last written or read, in place of a read of the register. It is off unless set. A field hardware changes is not held in it, and its register is still read, with a warning the first time. `RAL.reset_shadow()` returns it to the reset values.
 - `Reg.reset_value`, `Reg.reset_mask` and `Field.reset_value`.

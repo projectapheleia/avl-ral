@@ -109,6 +109,13 @@ class example_env(avl.Env):
             assert r.peek() == 0x0, f"{r.inst_name} poke / peek failed expected 0x0 got {r.peek()}"
         self.info("Register Poke / Peek Test: PASS")
 
+        # Fields of a register by name: only the fields given are poked
+        r = self.ral.find_by_name(name="CONFIG")[0]
+        r.poke_fields(EN=1, PARAM1=0x1234)
+        await RisingEdge(self.hdl.clk)
+        assert r.peek_fields() == {"EN" : 1, "PARAM0" : 0, "PARAM1" : 0x1234}, f"{r.inst_name} poke / peek of fields failed got {r.peek_fields()}"
+        self.info("Register Poke / Peek Fields Test: PASS")
+
         # Front-door write and read (register)
         r = self.ral.find_by_name(name="CONFIG")[0]
         await r.write(0xcafe5501)

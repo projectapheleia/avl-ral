@@ -193,6 +193,16 @@ be used the user must assign a HDL handle to the field, :any:`Field.assign_hdl` 
 Registers also support :any:`Reg.peek` and :any:`Reg.poke` functions, calling each child field's function for the given \
 bit positions.
 
+:any:`Reg.poke_fields` pokes the fields given, by name, and leaves the rest, and :any:`Reg.peek_fields` peeks every field by name. \
+These match :any:`Reg.write_fields` and :any:`Reg.read_fields`, without an access on the bus.
+
+.. code-block:: python
+
+        config.poke_fields(EN=1, PARAM1=0x1234)
+
+        # {"EN" : 1, "PARAM0" : 0, "PARAM1" : 0x1234}, None for a field without a HDL handle
+        fields = config.peek_fields()
+
 .. code-block:: python
 
         # Connect all field to HDL variables (assume HDL variables name match logical name),
